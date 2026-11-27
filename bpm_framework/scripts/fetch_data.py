@@ -85,6 +85,45 @@ def fetch_one(
     return {"beam_present": not quality["noisy_fill"], "crates_saved": quality["n_bpm_crates_down"] == 0}
 
 
+def fetch_table(table: Path, name: str | None = None, timestamp: str | None = None,
+                force: bool = False) -> None:
+    """fetch_one() on every matching row of one timestamp table, writing the quality flags back
+    after each row. Importable by analysis-specific drivers (e.g. scripts/rdt/fetch_orbit.py)."""
+    table = Path(table).resolve()
+    md_date, group = io_data.md_group_from_table(table)
+
+    with open(BPM_POSITIONS_JSON) as f:
+        bpm_positions = json.load(f)
+    with open(CRATE_BPM_MAP_JSON) as f:
+        crate_bpm_map = json.load(f)
+
+    df = pd.read_csv(table, dtype={"beam_present": "object", "crates_saved": "object"})
+    rows = df.index
+    if name:
+        rows = df.index[df["name"] == name]
+        if timestamp:
+            rows = df.index[(df["name"] == name) & (df["timestamp"] == timestamp)]
+    if len(rows) == 0:
+        raise ValueError(f"No matching rows in {table} for name={name!r} timestamp={timestamp!r}.")
+
+    for i in rows:
+        row = df.loc[i]
+        if not force and pd.notna(row["beam_present"]):
+            print(f"[{row['name']} / {row['timestamp']}] already processed, skipping (use --force to redo).")
+            continue
+        print(f"[{row['name']} / {row['timestamp']}] fetching...")
+        try:
+            flags = fetch_one(md_date, group, row, bpm_positions, crate_bpm_map, force=force)
+        except Exception as exc:
+            print(f"[{row['name']} / {row['timestamp']}] ERROR: {exc}")
+            continue
+        df.at[i, "beam_present"] = flags["beam_present"]
+        df.at[i, "crates_saved"] = flags["crates_saved"]
+        df.to_csv(table, index=False)
+        print(f"[{row['name']} / {row['timestamp']}] beam_present={flags['beam_present']} "
+              f"crates_saved={flags['crates_saved']}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--table", type=Path, required=True, help="Path to a timestamp_table.csv.")
@@ -95,40 +134,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.timestamp and not args.name:
         parser.error("--timestamp requires --name.")
-
-    table = args.table.resolve()
-    group, md_date = table.parent.name, table.parent.parent.name
-
-    with open(BPM_POSITIONS_JSON) as f:
-        bpm_positions = json.load(f)
-    with open(CRATE_BPM_MAP_JSON) as f:
-        crate_bpm_map = json.load(f)
-
-    df = pd.read_csv(table, dtype={"beam_present": "object", "crates_saved": "object"})
-    rows = df.index
-    if args.name:
-        rows = df.index[df["name"] == args.name]
-        if args.timestamp:
-            rows = df.index[(df["name"] == args.name) & (df["timestamp"] == args.timestamp)]
-    if len(rows) == 0:
-        parser.error(f"No matching rows for name={args.name!r} timestamp={args.timestamp!r}.")
-
-    for i in rows:
-        row = df.loc[i]
-        if not args.force and pd.notna(row["beam_present"]):
-            print(f"[{row['name']} / {row['timestamp']}] already processed, skipping (use --force to redo).")
-            continue
-        print(f"[{row['name']} / {row['timestamp']}] fetching...")
-        try:
-            flags = fetch_one(md_date, group, row, bpm_positions, crate_bpm_map, force=args.force)
-        except Exception as exc:
-            print(f"[{row['name']} / {row['timestamp']}] ERROR: {exc}")
-            continue
-        df.at[i, "beam_present"] = flags["beam_present"]
-        df.at[i, "crates_saved"] = flags["crates_saved"]
-        df.to_csv(table, index=False)
-        print(f"[{row['name']} / {row['timestamp']}] beam_present={flags['beam_present']} "
-              f"crates_saved={flags['crates_saved']}")
+    try:
+        fetch_table(args.table, args.name, args.timestamp, force=args.force)
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

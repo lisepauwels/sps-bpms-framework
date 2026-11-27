@@ -68,7 +68,7 @@ def main() -> None:
     args = parser.parse_args()
 
     table = args.table.resolve()
-    group, md_date = table.parent.name, table.parent.parent.name
+    md_date, group = io_data.md_group_from_table(table)
     df = pd.read_csv(table)
     df = df[(df["beam_present"] == True) & (df["crates_saved"] == True)]  # noqa: E712
     if df.empty:

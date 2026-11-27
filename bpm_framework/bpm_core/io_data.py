@@ -7,10 +7,12 @@ are copied from there unchanged, so BCT files imported from lossmap_framework
 (scripts/import_lossmap_bct.py) and BCT files fetched here are interchangeable.
 
 Layout, under DATA_ROOT (= data/bpms/data, next to bpm_framework/):
-    <md_date>/<group>/timestamp_table.csv
+    <md_date>/<group>/timestamp_table.csv     (or <md_date>/timestamp_table.csv: group = "",
+                                               see md_group_from_table)
     <md_date>/<group>/<name>/bct_<timestamp>.parquet
     <md_date>/<group>/<name>/bpms_H_<timestamp>.parquet
     <md_date>/<group>/<name>/bpms_V_<timestamp>.parquet
+    <md_date>/<group>/<name>/tbt_<timestamp>.npz          (turn-by-turn, see query_tbt)
 `<group>` is one timestamp table's directory (e.g. "references" / "chirps" for 20260401), `<name>`
 the canonical name from naming.canonical_name(). `<timestamp>` on disk is local (Europe/Zurich)
 time, "YYYYMMDD_HHMMSS" -- see local_timestamp_from_utc (a timestamp table's own "timestamp"
@@ -58,6 +60,16 @@ PLANES = ("H", "V")
 
 ANCHOR_DEVICE = "BPMALPS_6"  # any crate carries LoggingAcquisition; one is enough per cycle
 ANCHOR_SANITY_MS = (1000.0, 1050.0)  # acqStampFirstInj - cyclestamp outside this -> warn
+
+
+def md_group_from_table(table: Path) -> tuple[str, str]:
+    """(md_date, group) from a timestamp table's path: data/<md_date>/<group>/timestamp_table.csv,
+    or data/<md_date>/timestamp_table.csv for an MD with a single table (group = "", so every
+    <md_date>/<group>/... path collapses to <md_date>/...)."""
+    table = Path(table).resolve()
+    if table.parent.parent == DATA_ROOT.resolve():
+        return table.parent.name, ""
+    return table.parent.parent.name, table.parent.name
 
 
 def local_timestamp_from_utc(cycle_stamp_utc: str) -> str:
@@ -218,7 +230,7 @@ def query_orbit_crate(crate: str, cycle_stamp_utc: str, selector: str,
             DataQuery(device=crate, property="Orbit", start_time=t0, end_time=t1)
             .build()
             .where(f"selector = '{selector}'")
-            .selectExpr("cyclestamp", "positions", "measStamp")
+            .selectExpr("cyclestamp", "positions", "measStamp", "channelNames")
             .toPandas()
         )
     except Exception as exc:
@@ -233,6 +245,15 @@ def query_orbit_crate(crate: str, cycle_stamp_utc: str, selector: str,
     if int(row["cyclestamp"]) != ts.value:
         warnings.warn(f"{crate}: no row at exactly cyclestamp {cycle_stamp_utc} -- skipping.")
         return pd.DataFrame()
+
+    # The map is read once (build_bpm_map.py) on one MD; the cycle's own channelNames guard
+    # against it having changed since -- a shifted map would silently mislabel every BPM.
+    nx_names = [str(n) for n in _vec(row["channelNames"])]
+    if nx_names != ch_names:
+        diff = [(i, a, b) for i, (a, b) in enumerate(zip(ch_names, nx_names)) if a != b]
+        raise RuntimeError(f"{crate}: channelNames of this cycle differ from crate_bpm_map.json "
+                           f"(n={len(nx_names)} vs {len(ch_names)}, first diffs {diff[:5]}) -- "
+                           "rerun build_bpm_map.py for this MD.")
 
     times = _vec(row["measStamp"]).astype(float)
     raw = _mat(row["positions"], n_rows=len(ch_names))
@@ -274,6 +295,88 @@ def query_orbit(cycle_stamp_utc: str, selector: str, cycle_length_s: float,
     return pd.concat(frames, ignore_index=True)
 
 
+def query_tbt_crate(crate: str, cycle_stamp_utc: str, selector: str,
+                    crate_bpm_map: dict[str, list[str]]) -> dict | None:
+    """
+    Turn-by-turn capture of one ALPS crate: BPMALPS_N / CaptureAcquisition, one record per cycle,
+    `positions` a (40, n_turns) matrix in mm, channel-major in channelNames order (checked against
+    crate_bpm_map). The record's NXCALS timestamp is the cycle stamp itself, so the query window is
+    +-0.5 s around it -- each record is 40 x n_turns doubles (20 MB at 64000 turns), and
+    multi-second windows on this property are flaky.
+
+    acqStamp - cyclestamp = trigger (~1110 ms) + delayMs: taken here as the in-cycle time of turn 0.
+    (Inferred from the 2026-04-01 captures, not measured independently.)
+
+    Returns {"channels", "positions" (n_ch, n_turns) float32, "acq_offset_ms", "delay_ms"},
+    SPARE dropped -- or None on failure / empty capture.
+    """
+    _ensure_login()
+    from pysparkx.nxcals import DataQuery
+    ts = pd.Timestamp(cycle_stamp_utc)
+    ch_names = list(crate_bpm_map.get(crate, []))
+    if not ch_names:
+        warnings.warn(f"{crate}: not found in crate_bpm_map -- skipping.")
+        return None
+
+    try:
+        df = (
+            DataQuery(device=crate, property="CaptureAcquisition",
+                      start_time=(ts - pd.Timedelta(seconds=0.5)).isoformat(),
+                      end_time=(ts + pd.Timedelta(seconds=0.5)).isoformat())
+            .build()
+            .where(f"selector = '{selector}' AND cyclestamp = {ts.value}")
+            .selectExpr("cyclestamp", "acqStamp", "delayMs", "nbOfTurnsAcquired", "channelNames",
+                        "positions")
+            .toPandas()
+        )
+    except Exception as exc:
+        warnings.warn(f"{crate}: capture query failed -- {exc}")
+        return None
+    if df.empty:
+        warnings.warn(f"{crate}: no capture in NXCALS for this cycle.")
+        return None
+    row = df.iloc[0]
+
+    nx_names = [str(n) for n in _vec(row["channelNames"])]
+    if nx_names != ch_names:
+        diff = [(i, a, b) for i, (a, b) in enumerate(zip(ch_names, nx_names)) if a != b]
+        raise RuntimeError(f"{crate}: capture channelNames differ from crate_bpm_map.json "
+                           f"(n={len(nx_names)} vs {len(ch_names)}, first diffs {diff[:5]}) -- "
+                           "rerun build_bpm_map.py for this MD.")
+
+    raw = _mat(row["positions"], n_rows=len(ch_names))
+    if raw.size == 0:
+        warnings.warn(f"{crate}: empty capture matrix for this cycle -- skipping.")
+        return None
+    if raw.shape[0] != len(ch_names):
+        warnings.warn(f"{crate}: capture has {raw.shape[0]} rows but map has {len(ch_names)} names -- skipping.")
+        return None
+    if raw.shape[1] != int(row["nbOfTurnsAcquired"]):
+        warnings.warn(f"{crate}: {raw.shape[1]} turns in the matrix, nbOfTurnsAcquired = "
+                      f"{int(row['nbOfTurnsAcquired'])}.")
+
+    keep = [i for i, name in enumerate(ch_names) if name != SPARE]
+    return {
+        "channels": [ch_names[i] for i in keep],
+        "positions": raw[keep, :].astype(np.float32),
+        "acq_offset_ms": (int(row["acqStamp"]) - ts.value) / 1e6,
+        "delay_ms": int(row["delayMs"]),
+    }
+
+
+def query_tbt(cycle_stamp_utc: str, selector: str,
+              crate_bpm_map: dict[str, list[str]]) -> dict[str, dict]:
+    """query_tbt_crate on all 6 crates -> {crate: capture}, crates with no capture left out."""
+    out = {}
+    for crate in BPM_CRATES:
+        cap = query_tbt_crate(crate, cycle_stamp_utc, selector, crate_bpm_map)
+        if cap is not None:
+            out[crate] = cap
+    if not out:
+        raise RuntimeError("All ALPS capture queries returned empty data.")
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Format -- turn a raw query result into the DataFrame(s) that get both assessed and saved.
 # ---------------------------------------------------------------------------
@@ -304,6 +407,36 @@ def format_bpms(orbit: pd.DataFrame, inj_offset_ms: float, bpm_positions: dict[s
     return {p: df[planes == p].reset_index(drop=True) for p in PLANES}
 
 
+def format_tbt(captures: dict[str, dict], bpm_positions: dict[str, float]) -> dict[str, np.ndarray]:
+    """
+    Per-crate captures (query_tbt) -> one array set per plane, crates concatenated in BPM_CRATES
+    order: channels_<P>, crate_<P>, s_<P>, positions_<P> (n_bpm, n_turns) float32 mm, for P in H/V,
+    plus acq_offset_ms / delay_ms per crate (crates, acq_offset_ms, delay_ms arrays). Crates with
+    different turn counts are padded with NaN to the longest.
+    """
+    n_turns = max(c["positions"].shape[1] for c in captures.values())
+    out: dict[str, np.ndarray] = {}
+    for plane in PLANES:
+        names, crates, rows = [], [], []
+        for crate, cap in captures.items():
+            for name, pos in zip(cap["channels"], cap["positions"]):
+                if bpm_plane(name) != plane:
+                    continue
+                padded = np.full(n_turns, np.nan, dtype=np.float32)
+                padded[:pos.size] = pos
+                names.append(name)
+                crates.append(crate)
+                rows.append(padded)
+        out[f"channels_{plane}"] = np.array(names)
+        out[f"crate_{plane}"] = np.array(crates)
+        out[f"s_{plane}"] = np.array([bpm_positions[n] for n in names], dtype=float)
+        out[f"positions_{plane}"] = np.vstack(rows) if rows else np.empty((0, n_turns), np.float32)
+    out["crates"] = np.array(list(captures))
+    out["acq_offset_ms"] = np.array([c["acq_offset_ms"] for c in captures.values()])
+    out["delay_ms"] = np.array([c["delay_ms"] for c in captures.values()])
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Save -- validate the expected shape, then write.
 # ---------------------------------------------------------------------------
@@ -331,6 +464,15 @@ def save_bpms(df: pd.DataFrame, output: Path) -> None:
     _validate(df, BPM_REQUIRED_COLUMNS, "bpms")
     output.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(output, index=False)
+
+
+def save_tbt(arrays: dict[str, np.ndarray], meta: dict, output: Path) -> None:
+    """Uncompressed npz (noisy floats barely compress); meta values stored as 0-d arrays."""
+    for plane in PLANES:
+        if arrays[f"positions_{plane}"].size == 0:
+            raise ValueError(f"Refusing to save a tbt file with no {plane} BPMs.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(output, **arrays, **{f"meta_{k}": np.array(str(v)) for k, v in meta.items()})
 
 
 # ---------------------------------------------------------------------------
@@ -367,3 +509,13 @@ def load_bct(md_date: str, group: str, name: str, timestamp: str) -> pd.DataFram
 
 def load_bpms(md_date: str, group: str, name: str, timestamp: str, plane: str) -> pd.DataFrame:
     return pd.read_parquet(bpms_path(md_date, group, name, timestamp, plane))
+
+
+def tbt_path(md_date: str, group: str, name: str, timestamp: str) -> Path:
+    return data_dir(md_date, group, name) / f"tbt_{timestamp}.npz"
+
+
+def load_tbt(md_date: str, group: str, name: str, timestamp: str) -> dict[str, np.ndarray]:
+    """tbt_<ts>.npz -> dict of arrays (see format_tbt; meta_<key> entries are strings)."""
+    with np.load(tbt_path(md_date, group, name, timestamp)) as f:
+        return {k: f[k] for k in f.files}
