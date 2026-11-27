@@ -22,11 +22,14 @@ data/bpms/
       plotting.py                 all figures (pure functions, no table looping)
     config/md_<date>.py           per-MD case schema (see 4)
     scripts/                      runnable drivers (see 5)
+      rdt/                        RDT analysis drivers (nl-chroma dp/p scans): fetch_orbit.py, fetch_tbt.py;
+                                  fetch_orbit_cycles.py (orbit of a list of cycles, 2026-08-19)
     crate_bpm_map.json            BPMALPS_N -> 40 channel names in matrix order (incl. "SPARE")
     bpm_positions.json            channel name -> s [m]
   data/<md_date>/
     bad_bpms.json                 channel -> reason ("faulty", "offset", ...)
     <group>/timestamp_table.csv   one table per group of cycles (see 3)
+    timestamp_table.csv           or directly here, for an MD with a single table (no group)
     <group>/<name>/bct_<ts>.parquet, bpms_H_<ts>.parquet, bpms_V_<ts>.parquet
     <group>/excluded_bpms_<variant>.json   written by plot_overview.py, reusable on other groups
   figures/<md_date>/<group>/...   all plots (see 6)

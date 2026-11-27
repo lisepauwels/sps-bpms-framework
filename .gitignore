@@ -1,6 +1,7 @@
 # Fetched NXCALS data -- regenerable with bpm_framework/scripts/fetch_data.py from the tracked
 # timestamp tables. Tables, bad/excluded BPM lists and the channel map ARE tracked.
 data/**/*.parquet
+data/**/*.npz
 
 # Plots -- regenerable with plot_data.py / plot_overview.py, too heavy to track.
 figures/

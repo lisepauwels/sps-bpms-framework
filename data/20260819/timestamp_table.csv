@@ -1,0 +1,9 @@
+name,timestamp,local_time,selector,cycle_length_s,note,beam_present,crates_saved
+static_instability,2026-08-19 18:21:14.535000+00:00,20260819_202114,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:21:44.535000+00:00,20260819_202144,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:23:14.535000+00:00,20260819_202314,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:24:14.535000+00:00,20260819_202414,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:24:44.535000+00:00,20260819_202444,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:25:14.535000+00:00,20260819_202514,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:25:44.535000+00:00,20260819_202544,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True
+static_instability,2026-08-19 18:27:14.535000+00:00,20260819_202714,SPS.USER.MD2,4.8,"instability, static tunes, before CTA scan",True,True

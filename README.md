@@ -9,6 +9,11 @@ same timestamp-table format, same case names, same time axis and s convention as
   parquet files are not tracked; regenerate them with `scripts/fetch_data.py` (needs NXCALS access).
 - **`md_20260401_crab_cavities.md`** — the 2026-04-01 crab-cavity phase scan: what was retrieved,
   the reference / chirp tables, exclusions, overview results.
+- **2026 MD2 orbits used by the SPS orbit model** (`sps-xsuite-model/orbit-model/measured_orbits`):
+  `data/20260526/`, `data/20260824/` (nl-chroma scans, dp/p = 0 cycles) and `data/20260819/`
+  (8 cycles at static tunes with the instability, just before the closest-tune-approach scan;
+  `config/md_20260819.py`, fetched with `scripts/rdt/fetch_orbit_cycles.py`; `bad_bpms.json` is a copy
+  of the 2026-08-24 one).
 - `figures/` — plot output (not tracked).
 
 Quick start (from `bpm_framework/`):
