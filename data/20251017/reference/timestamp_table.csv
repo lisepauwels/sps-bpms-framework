@@ -1,0 +1,4 @@
+name,timestamp,local_time,selector,cycle_length_s,correction,rf_side,source_file,intensity_e10,midpoint_e-3,beam_present,crates_saved
+POS,2025-10-17 13:29:03.735000+00:00,20251017_152903,SPS.USER.MD2,7.2,reference,POS,REFERENCE_POS/2025-10-17_13-29-24_id1.json,8.42,5.851,,
+POS,2025-10-17 13:29:21.735000+00:00,20251017_152921,SPS.USER.MD2,7.2,reference,POS,REFERENCE_POS/2025-10-17_13-29-24_id2.json,8.45,5.823,,
+POS,2025-10-17 13:29:39.735000+00:00,20251017_152939,SPS.USER.MD2,7.2,reference,POS,REFERENCE_POS/2025-10-17_13-29-24_id3.json,8.34,5.823,,
