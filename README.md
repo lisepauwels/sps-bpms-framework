@@ -14,6 +14,12 @@ same timestamp-table format, same case names, same time axis and s convention as
   (8 cycles at static tunes with the instability, just before the closest-tune-approach scan;
   `config/md_20260819.py`, fetched with `scripts/rdt/fetch_orbit_cycles.py`; `bad_bpms.json` is a copy
   of the 2026-08-24 one).
+- **2025 MD2 off-momentum (RF sweep) cycles**, used by `sps-momentum-acceptance/studies/`:
+  `data/20250905/`, `20250929/`, `20251010/`, `20251017/` (reference shots of the 2025 scans,
+  `config/md_2025_offmom.py`, tables from `reference_orbits_intensity_scans/orbit_retrieval/fetch_orbits.py`)
+  and `data/20250616/chroma_scan/` (the 16 June 2025 chroma scan, `config/md_20250616.py`, table from
+  `20250616_orbit_scan/make_cycles.py`; not fetched yet). All fetched on SWAN and copied here with
+  `import_swan.py`; `bad_bpms.json` is the same 2025 list for all of them.
 - `figures/` — plot output (not tracked).
 
 Quick start (from `bpm_framework/`):
