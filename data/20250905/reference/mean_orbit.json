@@ -1,0 +1,40 @@
+{
+ "source": "sps-momentum-acceptance/studies/reference_orbits_intensity_scans/orbit_retrieval/output/group_mean_orbits.csv",
+ "script": "analyse_orbits.py (sps-momentum-acceptance)",
+ "method": "per cycle: mean over [window_start_ms, window_end_ms] (before the RF sweep); case: equal-weight mean of the cycles, NEG and POS together",
+ "cycles": [
+  "20250905_154434",
+  "20250905_154452",
+  "20250905_154510",
+  "20250905_190549",
+  "20250905_190607",
+  "20250905_190625",
+  "20250905_202609",
+  "20250905_202627",
+  "20250905_202645",
+  "20250905_203115",
+  "20250905_203133",
+  "20250905_203151",
+  "20250905_204709",
+  "20250905_204727",
+  "20250905_204745",
+  "20250905_210939",
+  "20250905_210957",
+  "20250905_211015",
+  "20250905_212157",
+  "20250905_212533",
+  "20250905_212757",
+  "20250905_212815",
+  "20250905_212833",
+  "20250905_220939",
+  "20250905_220957",
+  "20250905_221015"
+ ],
+ "sides": [
+  "NEG"
+ ],
+ "window_ms_median": [
+  1419.02995,
+  2001.033825
+ ]
+}

@@ -1,0 +1,6 @@
+{
+ "source": "sps-xsuite-model/orbit-model/measured_orbits/date_mean_orbits.csv",
+ "script": "average_orbits.py (sps-xsuite-model/orbit-model)",
+ "method": "per cycle: mean from first sample + 100 ms to the last sample; case: equal-weight mean of the cycles",
+ "case_name_in_table": "static_instability"
+}

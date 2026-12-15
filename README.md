@@ -5,6 +5,14 @@ any MD — the BPM counterpart of the loss-map framework (`sps-measurements/loss
 same timestamp-table format, same case names, same time axis and s convention as the BLM data.
 
 - **`bpm_framework/`** — the code. How it works: [`bpm_framework/README.md`](bpm_framework/README.md).
+- **`lsa_framework/`** — LSA settings (default: orbit correctors RDH/RDV) at the time of the shots of a
+  timestamp table, with pjlsa (needs the technical network): [`lsa_framework/README.md`](lsa_framework/README.md).
+  Output, tracked, next to each table: `data/<date>[/<case>]/lsa/` (all 14 tables fetched on 15 Dec 2026).
+- **Mean orbits** used by `sps-xsuite-model/orbit-model2` (`cases.json`): `data/<date>/<case>/mean_orbit.csv` +
+  `mean_orbit.json` (source, window, cycles), copied from the scripts that average them
+  (`sps-momentum-acceptance/.../orbit_retrieval/analyse_orbits.py` for the 2025 references,
+  `sps-xsuite-model/orbit-model/measured_orbits/average_orbits.py` for 2026) by
+  `bpm_framework/scripts/import_mean_orbits.py`; rerun it after recomputing a source.
 - **`data/<md_date>/`** — per-MD timestamp tables, bad / excluded BPM lists. The orbit and BCT
   parquet files are not tracked; regenerate them with `scripts/fetch_data.py` (needs NXCALS access).
 - **`md_20260401_crab_cavities.md`** — the 2026-04-01 crab-cavity phase scan: what was retrieved,
