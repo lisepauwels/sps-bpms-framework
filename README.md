@@ -5,6 +5,9 @@ any MD — the BPM counterpart of the loss-map framework (`sps-measurements/loss
 same timestamp-table format, same case names, same time axis and s convention as the BLM data.
 
 - **`bpm_framework/`** — the code. How it works: [`bpm_framework/README.md`](bpm_framework/README.md).
+- **`bbq_framework/`** — BBQ (tune pickup) raw turn-by-turn data: fetching, FFT waterfalls, tunes during an RF sweep
+  (normal tunes, Qx bands, coupling, 2Qx − Qy, tune diagram with an adapted non-linear model):
+  [`bbq_framework/README.md`](bbq_framework/README.md).
 - **`lsa_framework/`** — LSA settings (default: orbit correctors RDH/RDV) at the time of the shots of a
   timestamp table, with pjlsa (needs the technical network): [`lsa_framework/README.md`](lsa_framework/README.md).
   Output, tracked, next to each table: `data/<date>[/<case>]/lsa/` (all 14 tables fetched on 15 Dec 2026).
@@ -25,10 +28,14 @@ same timestamp-table format, same case names, same time axis and s convention as
 - **2025 MD2 off-momentum (RF sweep) cycles**, used by `sps-momentum-acceptance/studies/`:
   `data/20250905/`, `20250929/`, `20251010/`, `20251017/` (reference shots of the 2025 scans,
   `config/md_2025_offmom.py`, tables from `reference_orbits_intensity_scans/orbit_retrieval/fetch_orbits.py`)
-  and `data/20250616/chroma_scan/` (the 16 June 2025 chroma scan, `config/md_20250616.py`, table from
-  `20250616_orbit_scan/make_cycles.py`; not fetched yet). All fetched on SWAN and copied here with
-  `import_swan.py`; `bad_bpms.json` is the same 2025 list for all of them.
-- `figures/` — plot output (not tracked).
+  All fetched on SWAN and copied here with `import_swan.py`; `bad_bpms.json` is the same 2025 list for all of them.
+- **16 June 2025 chroma scan** (RF sweeps NEG / POS at xi_x = 0.5, 0.7, 1.0, 4 shots each): `data/20250616/chroma_scan/`
+  (`config/md_20250616.py` with the sweep timing, table from `20250616_orbit_scan/make_cycles.py`; BPM, BCT and BBQ
+  parquets fetched, not tracked). Orbit: `bpm_framework/scripts/rf_sweep/orbit_rf_sweep.py` (new plots, the mean
+  orbit for orbit-model2 with `--write-mean`) and `analyse_orbits.py` (the plots of `sps-momentum-acceptance`, incl.
+  `full_orbit/`). Tunes: `bbq_framework/rf_sweep/rf_sweep_tunes.py`. LSA tunes and chromaticities at the shots:
+  `lsa_tunes/{value,target,correction}/`. Figures (tracked): `figures/20250616/chroma_scan/`.
+- `figures/` — plot output; not tracked, except `figures/20250616/` (without the `*.parquet` caches).
 
 Quick start (from `bpm_framework/`):
 

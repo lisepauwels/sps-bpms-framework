@@ -70,6 +70,7 @@ python fetch_lsa_settings.py --at ... --pattern "logical.QD%" --regex "/K$" --ou
 | `--t-eval` | cycle times [ms] for `values_at.csv` and the summary (default 1015) |
 | `--compare` | when shots share a set: `full` (default) identical functions over the whole cycle; `t_eval` identical values at `--t-eval` only; `none` one set per shot |
 | `--out` | output folder (default `<table folder>/lsa`) |
+| `--part` | `value` (default: sent to the hardware) = `target` (requested) + `correction` (trims on top, e.g. the yearly set/get tune adjustment) |
 | `--server` | `sps` (TN, default) or `gpn` |
 
 ## Output

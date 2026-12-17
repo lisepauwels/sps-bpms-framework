@@ -24,6 +24,9 @@ data/bpms/
     scripts/                      runnable drivers (see 5)
       rdt/                        RDT analysis drivers (nl-chroma dp/p scans): fetch_orbit.py, fetch_tbt.py;
                                   fetch_orbit_cycles.py (orbit of a list of cycles, 2026-08-19)
+      rf_sweep/                   RF-sweep (momentum-acceptance) cycles: orbit_rf_sweep.py (closed orbit before the
+                                  sweep vs xi, mean / rms vs time incl. x - x0 - D delta, --write-mean for orbit-model2),
+                                  analyse_orbits.py (the standard plots of sps-momentum-acceptance, full_orbit/)
     crate_bpm_map.json            BPMALPS_N -> 40 channel names in matrix order (incl. "SPARE")
     bpm_positions.json            channel name -> s [m]
   data/<md_date>/

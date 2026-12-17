@@ -7,14 +7,14 @@ Sources (both computed from the parquets of this repository):
                             analyse_orbits.py -> output/group_mean_orbits.csv (group = <date>_<case>)
                             window per cycle: first sample + WINDOW_START_MS .. RF-sweep start - MARGIN_MS
                             (rf_sweep_start.csv); NEG and POS together
-  16 Jun 2025 chroma scan   sps-momentum-acceptance/studies/20250616_orbit_scan/analyse_orbit.py (same method)
-                            -> output/retrieval/group_mean_orbits.csv; skipped while it does not exist
   2026 MD2                  sps-xsuite-model/orbit-model/measured_orbits/average_orbits.py
                             -> date_mean_orbits.csv (date; case from orbit-model/dates.py)
                             window: first sample + 100 ms .. last sample
 Each source has its own common BPM set (bad_bpms + sigma-clipped union over its dates).
 
     python scripts/import_mean_orbits.py          # rerun after recomputing a source
+
+16 Jun 2025 is not imported: its mean is made here, by scripts/rf_sweep/orbit_rf_sweep.py --write-mean.
 """
 import json
 import re
@@ -27,7 +27,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 CODE = Path.home() / "phd" / "code"
 SRC_2025 = CODE / "sps-momentum-acceptance/studies/reference_orbits_intensity_scans/orbit_retrieval"
-SRC_20250616 = CODE / "sps-momentum-acceptance/studies/20250616_orbit_scan/output/retrieval"
 SRC_2026 = CODE / "sps-xsuite-model/orbit-model"
 COLS = ["plane", "channel_name", "s_m", "mean_mm", "std_cycles_mm", "n_cycles"]
 
@@ -42,11 +41,7 @@ def write(date, case, df, info):
 
 
 def main():
-    for out_dir in (SRC_2025 / "output", SRC_20250616):
-        if (out_dir / "group_mean_orbits.csv").exists():
-            import_rf_sweep(out_dir)
-        else:
-            print(f"(no {out_dir.relative_to(CODE)}/group_mean_orbits.csv yet)")
+    import_rf_sweep(SRC_2025 / "output")
     import_2026()
 
 

@@ -14,6 +14,9 @@ Which parameters (default: sps_orbit_correctors.txt, the 216 logical RDH/RDV /K)
     --params-file FILE                    one name per line (# comments)
     --pattern "logical.RD%"               LSA name pattern (+ optional --regex to filter the result)
 
+Which part of each setting (--part): value (default: what is sent to the hardware) = target (what was requested) +
+correction (trims on top, e.g. the yearly adjustment that makes the set tunes match the measured ones).
+
 What is written (in --out, default <table folder>/lsa, one folder per input table or for the --at times):
     index.csv          one row per input time: label, time, selector, cycle, set
     sets/<set>/        one folder per distinct set of settings (times with identical settings share one)
@@ -126,7 +129,7 @@ class Lsa:
                 return str(max(sel)[1])
         raise RuntimeError(f"no cycle mapped to {user} in the 720 days before {t}")
 
-    def settings_at(self, cycle_name, t, params):
+    def settings_at(self, cycle_name, t, params, part="value"):
         """{name: dict(kind='function', t=..., v=..., trim=datetime) | dict(kind='scalar', v=..., trim=...)}"""
         if cycle_name not in self._cycles:
             self._cycles[cycle_name] = self.c._contextService.findStandAloneCycle(cycle_name)
@@ -146,11 +149,13 @@ class Lsa:
             xs, ys, scal, trim = [], [], None, None
             for s in ps.getSettings():
                 if isinstance(s, self.c._FunctionSetting):
-                    df = s.getFunctionValue()
+                    df = {"value": s.getFunctionValue, "target": s.getTargetFunctionValue,
+                          "correction": s.getCorrectionFunctionValue}[part]()
                     xs.append(np.array(df.toXArray()[:], float) + float(s.getBeamProcess().getStartTime()))
                     ys.append(np.array(df.toYArray()[:], float))
                 elif isinstance(s, self.c._ScalarSetting):
-                    scal = s.getScalarValue().getDouble()
+                    scal = {"value": s.getScalarValue, "target": s.getTargetScalarValue,
+                            "correction": s.getCorrectionScalarValue}[part]().getDouble()
                 else:
                     continue  # arrays etc.: not handled
                 d = s.getCreationDate()
@@ -212,7 +217,7 @@ def run_job(lsa, params, missing, name, out, t, args):
     sets, idx = [], []  # sets: [dict(settings, cycle, times, labels)]
     for _, r in t.iterrows():
         cycle = args.cycle or lsa.cycle_at(r.time, r.selector)
-        s = lsa.settings_at(cycle, r.time, params)
+        s = lsa.settings_at(cycle, r.time, params, args.part)
         for k, d in enumerate(sets):
             if args.compare != "none" and d["cycle"] == cycle and same(d["s"], s, args.compare, args.t_eval):
                 break
@@ -230,7 +235,7 @@ def run_job(lsa, params, missing, name, out, t, args):
     summ = []
     for k, d in enumerate(sets):
         set_name = f"set{k:02d}_{d['times'][0]:%Y%m%d_%H%M%S}"
-        info = dict(set=set_name, cycle=d["cycle"], server=args.server, source=name, labels=d["labels"],
+        info = dict(set=set_name, cycle=d["cycle"], server=args.server, part=args.part, source=name, labels=d["labels"],
                     times_utc=[x.isoformat() for x in d["times"]], missing=missing, compare=args.compare)
         write_set(out / "sets" / set_name, d["s"], info, args.t_eval)
         row = dict(set=set_name, cycle=d["cycle"], n_times=len(d["times"]), first=d["times"][0].isoformat(),
@@ -263,6 +268,9 @@ def main():
                    help="when two times share a set: identical functions (full), identical values at --t-eval, "
                         "never (none: one set per time)")
     a.add_argument("--out", help="output folder (default: <table folder>/lsa)")
+    a.add_argument("--part", choices=["value", "target", "correction"], default="value",
+                   help="part of the setting: value (sent to the hardware) = target (requested) + correction "
+                        "(e.g. the yearly set/get tune adjustment)")
     a.add_argument("--server", default="sps", help="pjlsa server (sps on the technical network; gpn outside)")
     a.add_argument("--accelerator", default="sps")
     args = a.parse_args()

@@ -3,8 +3,10 @@
 data/**/*.parquet
 data/**/*.npz
 
-# Plots -- regenerable with plot_data.py / plot_overview.py, too heavy to track.
-figures/
+# Plots -- regenerable with plot_data.py / plot_overview.py, too heavy to track; except the 16 June 2025 chroma scan.
+figures/*
+!figures/20250616/
+figures/**/*.parquet
 
 # Orbit-side notes received from C. Lannoy (TE-MPE): not ours to publish.
 sps_bpm_orbit_notes_for_lise.md
